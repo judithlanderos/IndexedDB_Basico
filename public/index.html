@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>indexedDB</title>
+</head>
+<body>
+    <h1>Mi base de datos local</h1>
+    <button onclick="conectarDB()">Conectar a IndexedDB</button>
+    <button onclick="guardarUsuario()">Registro</button>
+
+    <button onclick="consultar()">Cargar Tabla de Usuarios</button>
+    <br><br>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Sexo</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="cuerpo-tabla">
+
+        </tbody>
+
+    </table>
+
+    <script>
+        let db;
+
+        function conectarDB() {
+            const req = indexedDB.open("MangoBD", 1);
+            req.onsuccess = (e) => {
+                db = e.target.result;
+                alert("!Base de datos conectada en el navegador");
+            };
+            req.onupgradeneeded = (e) => {
+                const dbUpgrade = e.target.result;
+                if (!dbUpgrade.objectStoreNames.contains("usuarios")) {
+                    dbUpgrade.createObjectStore("usuarios", { keyPath: "id" });
+                    console.log("Almacen 'usuarios' creado");
+                }
+            };
+            req.onerror = (e) => {
+                console.error("Error al abrir la BD: ", e.target.error);
+            };
+        }
+
+        function guardarUsuario() {
+            if (!db) {
+                alert("Error: Primero debes hacer clic en el boton para conetar base de datos");
+                return
+            }
+
+            try {
+                const transaccion = db.transaction(["usuarios"], "readwrite");
+                const almacen = transaccion.objectStore("usuarios");
+                const nuevoUsuario = {
+                    id: Date.now(),
+                    nombre: "El Mango",
+                    sexo: "M",
+                    tema: "oscuro",
+                    fecha_registro: "2026-05-05"
+                };
+
+                const peticion = almacen.add(nuevoUsuario);
+                peticion.onsuccess = () => {
+                    console.log("usuario guardado con sus preferencias");
+                    alert("!Usuario agregado exitosamente");
+                }
+                peticion.onerror = (e) => {
+                    console.log("Error al guardar", e.target.error);
+                }
+            } catch (error) {
+                console.error("Error en la transaccion: ", error);
+            }
+        }
+
+        function consultar() {
+            const tabla = document.getElementById("cuerpo-tabla");
+            tabla.innerHTML = "";
+            const transaccion = db.transaction(["usuarios"], "readonly");
+            const almacen = transaccion.objectStore("usuarios");
+            const cursorRequest = almacen.openCursor();
+            cursorRequest.onsuccess = (e) => {
+                const cursor = e.target.result;
+                if (cursor) {
+                    const u = cursor.value;
+                    tabla.innerHTML += `
+                <tr>
+                    <td>${u.id}</td>
+                    <td>${u.nombre}</td>
+                    <td>${u.sexo}</td>
+                        <td>
+                            <button onclick="eliminarRegistro(${u.id})">Eliminar</button>
+                        </td>
+                </tr>
+                `;
+                cursor.continue();
+                }
+            }
+        }
+
+        function eliminarRegistro(idABorrar) {
+            if (!confirm("Seguro que quieres eliminar el ID: " + idABorrar + " ?")) return;
+            const transaccion = db.transaction(["usuarios"], "readwrite");
+            const almacen = transaccion.objectStore("usuarios");
+            const peticion = almacen.delete(idABorrar);
+            peticion.onsuccess = () => {
+                alert("Registro " + idABorrar + " eliminar.");
+                consultar();
+            };
+            peticion.oneerror = () => {
+                console.error("No se puede elimiar");
+            };
+
+        }
+    </script>
+
+</body>
+
+</html>
